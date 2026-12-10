@@ -1,4 +1,5 @@
-import asyncio 
+from pathlib import Path
+
 import requests
 from fastmcp import FastMCP
 
@@ -6,26 +7,45 @@ from src.utils.secrets import is_stdio
 
 
 server = FastMCP(name='Topic Experiment')
+DATA_DIR = Path(__file__).resolve().parent / "src" / "data"
 
 
 @server.prompt()
-def explain_topic(topic : str) -> str:
-    "Генерирует промпт для объяснения темы в дружелюбной манере"
-    return f"Can you explain {topic} in a beginner friendly manner with simple wordings and no technical jargon. Include Concept & Examples."
+def explain_topic(topic: str) -> str:
+    """Создаёт шаблон объяснения темы для начинающих."""
+    return (
+        f"Тема — «{topic.strip()}».\n"
+        "Если тема пустая, попроси пользователя указать её. "
+        "Иначе объясни тему простыми словами в трёх коротких разделах.\n"
+        "1. Что это — определение одним предложением.\n"
+        "2. Пример — один конкретный пример.\n"
+        "3. Частая ошибка — одно распространённое заблуждение."
+    )
 
 
 @server.resource("entry-weather-example://weather-letter", mime_type="text/markdown")
 def write_3way_intro() -> str:
     """Пример написания приветственного сообщения, если пользователь хочет информацию по погоде"""
-    with open("src/data/entry_letter.md", "r", encoding="utf-8") as file:
-        return file.read()
+    return (DATA_DIR / "entry_letter.md").read_text(encoding="utf-8")
     
 @server.resource("info-excursion://Paris-trips", mime_type="text/markdown")
 def write_excursion_intro() -> str:
     """Информация по экскурсиям в Париже"""
-    with open("src/data/paris_trips.md", "r", encoding="utf-8") as file:
-        return file.read()
-    
+    return (DATA_DIR / "paris_trips.md").read_text(encoding="utf-8")
+
+
+@server.resource("info-excursion://Kyoto-trips", mime_type="text/markdown")
+def read_kyoto_trips() -> str:
+    """Учебная заметка о маршруте по Киото."""
+    return (DATA_DIR / "kyoto_trips.md").read_text(encoding="utf-8")
+
+
+@server.tool()
+def count_words(text: str) -> int:
+    """Считает слова в строке, разделяя её по пробельным символам."""
+    return len(text.split())
+
+
 @server.tool()
 async def add(a: int, b: int) -> str:
     """Сумма двух чисел"""

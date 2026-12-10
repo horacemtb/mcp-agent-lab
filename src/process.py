@@ -1,3 +1,6 @@
+import sys
+from pathlib import Path
+
 from langchain_core.messages import ToolMessage
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_openai import ChatOpenAI
@@ -19,36 +22,35 @@ def get_tools_used(response):
             })
     return tools
 
-def get_resource_content(resources):
-    """
-    Извлекает содержимое ресурса с определенным URI из списка ресурсов.
-    """
-    for blob in resources:
-        logger.info(f"URI: {blob.metadata['uri']}, MIME type: {blob.mimetype}")
-        if str(blob.metadata['uri']) in "entry-weather-example://weather-letter":
-            content = blob.as_string()
+async def get_resource_content(client, uri):
+    """Читает текстовый ресурс по точному URI."""
+    resources = await client.get_resources("main", uris=uri)
+    for resource in resources:
+        if str(resource.metadata["uri"]) == uri:
+            content = resource.as_string()
+            logger.info("Прочитан ресурс {} ({}):\n{}", uri, resource.mimetype, content)
             return content
-        
-def client_setup():
-    client = MultiServerMCPClient(
-        {
-            "main": {
-                "transport": "stdio", 
-                "command": "python",
-                "args": ["C:\\documents\\проект_УРФУ\\программа урфу\\agent_top_AI\\mcp-server.py"],
-                # агент общается с сервером через stdio, независимо от IS_STDIO в .env
-                "env": {"IS_STDIO": "True"},
-            },
-            # внешний MCP сервер поиска в интернете (DuckDuckGo, API-ключ не нужен)
-            # инструменты: search(query, max_results) и fetch_content(url)
-            "web_search": {
-                "transport": "stdio",
-                "command": "uvx",
-                "args": ["duckduckgo-mcp-server"],
-            },
+    raise RuntimeError(f"Не получено содержимое ресурса {uri}")
+
+
+def client_setup(include_web_search=True):
+    server_path = Path(__file__).resolve().parents[1] / "mcp-server.py"
+    connections = {
+        "main": {
+            "transport": "stdio",
+            "command": sys.executable,
+            "args": [str(server_path)],
+            # Агенту нужен stdio независимо от IS_STDIO в .env.
+            "env": {"IS_STDIO": "True"},
         }
-    )
-    return client
+    }
+    if include_web_search:
+        connections["web_search"] = {
+            "transport": "stdio",
+            "command": "uvx",
+            "args": ["duckduckgo-mcp-server"],
+        }
+    return MultiServerMCPClient(connections)
 
 def model_setup():
     model = ChatOpenAI(
