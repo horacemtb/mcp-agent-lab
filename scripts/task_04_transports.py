@@ -3,6 +3,7 @@ import os
 import socket
 import subprocess
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from langchain_mcp_adapters.client import MultiServerMCPClient
@@ -45,7 +46,8 @@ async def wait_for_server(process, port):
     raise TimeoutError("HTTP-сервер не открыл порт за 15 секунд.")
 
 
-async def run_http_experiment():
+@asynccontextmanager
+async def open_http_client():
     with socket.socket() as sock:
         sock.bind((HOST, 0))
         port = sock.getsockname()[1]
@@ -62,7 +64,7 @@ async def run_http_experiment():
     try:
         await wait_for_server(process, port)
         client = MultiServerMCPClient({"main": {"transport": "streamable_http", "url": url}})
-        return await run_experiment(client, f"streamable-http ({url})")
+        yield client, url
     finally:
         if process.poll() is None:
             process.terminate()
@@ -75,7 +77,8 @@ async def run_http_experiment():
 
 async def main():
     stdio = await run_experiment(client_setup(include_web_search=False), "stdio")
-    http = await run_http_experiment()
+    async with open_http_client() as (client, url):
+        http = await run_experiment(client, f"streamable-http ({url})")
     if stdio != http or stdio[:2] != ("5", RESOURCE_URI):
         raise RuntimeError("Получены разные или неожиданные результаты MCP.")
     print("Результат add и содержимое ресурса совпали в обоих режимах.")
