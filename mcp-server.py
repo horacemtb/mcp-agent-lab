@@ -11,9 +11,16 @@ DATA_DIR = Path(__file__).resolve().parent / "src" / "data"
 
 
 @server.prompt()
-def explain_topic(topic : str) -> str:
-    "Генерирует промпт для объяснения темы в дружелюбной манере"
-    return f"Can you explain {topic} in a beginner friendly manner with simple wordings and no technical jargon. Include Concept & Examples."
+def explain_topic(topic: str) -> str:
+    """Создаёт шаблон объяснения темы для начинающих."""
+    return (
+        f"Тема — «{topic.strip()}».\n"
+        "Если тема пустая, попроси пользователя указать её. "
+        "Иначе объясни тему простыми словами в трёх коротких разделах.\n"
+        "1. Что это — определение одним предложением.\n"
+        "2. Пример — один конкретный пример.\n"
+        "3. Частая ошибка — одно распространённое заблуждение."
+    )
 
 
 @server.resource("entry-weather-example://weather-letter", mime_type="text/markdown")
